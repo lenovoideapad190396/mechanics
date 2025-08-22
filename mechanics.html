@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Mechanics List - Auto Shop</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f8e9;
+      margin: 0;
+      padding: 20px;
+    }
+    .shop-name {
+      text-align: center;
+      font-size: 2.5em;
+      font-weight: bold;
+      color: #204600;
+      margin-bottom: 10px;
+      margin-top: 15px;
+      letter-spacing: 1px;
+      line-height: 1.2;
+    }
+    h2 {
+      color: #33691e;
+      text-align: center;
+      font-size: 2em;
+      margin-top: 10px;
+      margin-bottom: 22px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 1em;
+      transition: background 0.2s;
+    }
+    button.history-btn {
+      background-color: #33691e;
+      color: white;
+    }
+    button.history-btn:hover {
+      background-color: #2b6216;
+    }
+    button.logout {
+      background: #c62828;
+      color: white;
+    }
+    button.logout:hover {
+      background: #8e0000;
+    }
+    .container {
+      max-width: 700px;
+      background: white;
+      margin: 0 auto 20px auto;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px #ccc;
+    }
+    .mechanic-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 15px;
+      align-items: center;
+      font-size: 1.1em;
+    }
+    select {
+      font-size: 1em;
+      padding: 7px;
+      border-radius: 6px;
+      border: 1px solid #aaa;
+      min-width: 48px;
+    }
+    /* History styles */
+    #historyView {
+      display: none;
+    }
+    .history-date {
+      background-color: #dcedc8;
+      padding: 8px 15px;
+      border-radius: 8px;
+      margin-top: 15px;
+      font-weight: bold;
+      color: #33691e;
+    }
+    .history-record {
+      padding: 6px 12px;
+      border-bottom: 1px solid #ccc;
+      font-size: 1em;
+    }
+    #chartContainer {
+      max-width: 700px;
+      margin: 20px auto;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px #ccc;
+    }
+    @media (max-width: 850px) {
+      .container, #chartContainer {
+        max-width: 98vw;
+        padding: 2vw;
+      }
+    }
+    @media (max-width: 600px) {
+      .shop-name { font-size: 1.6em; }
+      h2 { font-size: 1.2em; }
+      .container { padding: 10px; }
+      .mechanic-row {
+        font-size: 1em;
+        flex-direction: column;
+        align-items: stretch;
+        margin-bottom: 9px;
+        gap: 5px;
+      }
+      button, select { font-size: 1em; padding: 8px 12px; }
+      .top-bar {
+        flex-direction: column;
+        gap: 12px;
+        align-items: stretch;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <button class="history-btn" onclick="showHistory()">History</button>
+    <button class="logout" onclick="logout()">Logout</button>
+  </div>
+
+  <div class="shop-name">तांबे ऑटोमोबाईल्स</div>
+
+  <h2 id="pageTitle">Mechanics List</h2>
+
+  <!-- Mechanics Input View -->
+  <div class="container" id="mechanicsInput"></div>
+
+  <button onclick="saveData()" style="display:block; margin: 0 auto 20px auto; padding:10px 20px; font-size:1.1em; border-radius:8px; cursor:pointer;">Save Today's Data</button>
+
+  <!-- History View -->
+  <div id="historyView">
+    <div id="historyContent" class="container"></div>
+    <div id="chartContainer">
+      <canvas id="historyChart"></canvas>
+    </div>
+    <button onclick="backToInput()" style="display:block; margin: 20px auto; padding:10px 20px; font-size:1.1em; border-radius:8px; cursor:pointer;">Back</button>
+  </div>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    if (sessionStorage.getItem('loggedIn') !== 'true') {
+      window.location.href = 'login.html';
+    }
+
+    const mechanics = [
+      'Sagar', 'Sakharam', 'Saddam', 'Sonu', 'Mauli',
+      'Chand', 'Feroz', 'Jawed', 'Mechanic 9', 'Mechanic 10'
+    ];
+    const mechanicsInputDiv = document.getElementById('mechanicsInput');
+    const historyView = document.getElementById('historyView');
+    const historyContent = document.getElementById('historyContent');
+    const pageTitle = document.getElementById('pageTitle');
+    const chartCtx = document.getElementById('historyChart').getContext('2d');
+
+    let chartInstance = null;
+
+    // Render mechanic inputs
+    function renderMechanicsInput() {
+      mechanicsInputDiv.innerHTML = '';
+      mechanics.forEach(name => {
+        const div = document.createElement('div');
+        div.className = 'mechanic-row';
+
+        const label = document.createElement('div');
+        label.textContent = name;
+
+        const select = document.createElement('select');
+        select.id = 'select-' + name;
+        for (let i = 0; i <= 10; i++) {
+          const option = document.createElement('option');
+          option.value = i;
+          option.textContent = i;
+          select.appendChild(option);
+        }
+
+        div.appendChild(label);
+        div.appendChild(select);
+        mechanicsInputDiv.appendChild(div);
+      });
+
+      // Load today’s saved data if any
+      loadDataForDate(todayDate());
+    }
+
+    // Get today's date string yyyy-mm-dd for keys & display
+    function todayDate() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    // Save today's data to localStorage
+    function saveData() {
+      const data = {};
+      mechanics.forEach(name => {
+        const select = document.getElementById('select-' + name);
+        data[name] = Number(select.value);
+      });
+      const dateKey = todayDate();
+
+      // Get existing all records or create new obj
+      const allRecordsStr = localStorage.getItem('serviceRecords');
+      const allRecords = allRecordsStr ? JSON.parse(allRecordsStr) : {};
+
+      allRecords[dateKey] = data; // overwrite today's data
+
+      localStorage.setItem('serviceRecords', JSON.stringify(allRecords));
+      alert('Today\'s data saved!');
+    }
+
+    // Load data for a given date to the inputs
+    function loadDataForDate(date) {
+      const allRecordsStr = localStorage.getItem('serviceRecords');
+      if (!allRecordsStr) return;
+
+      const allRecords = JSON.parse(allRecordsStr);
+      const todayData = allRecords[date];
+      if (!todayData) return;
+
+      mechanics.forEach(name => {
+        const select = document.getElementById('select-' + name);
+        if (select && todayData[name] !== undefined) {
+          select.value = todayData[name];
+        }
+      });
+    }
+
+    // Show history view with date-wise and mechanic-wise records
+    function showHistory() {
+      pageTitle.textContent = 'Service History';
+      mechanicsInputDiv.style.display = 'none';
+      historyView.style.display = 'block';
+
+      // Clear previous content
+      historyContent.innerHTML = '';
+
+      // Fetch all records
+      const allRecordsStr = localStorage.getItem('serviceRecords');
+      if (!allRecordsStr) {
+        historyContent.textContent = 'No records found.';
+        clearChart();
+        return;
+      }
+      const allRecords = JSON.parse(allRecordsStr);
+      const dates = Object.keys(allRecords).sort().reverse(); // latest first
+
+      // Display records grouped by date then mechanic
+      dates.forEach(date => {
+        const dateDiv = document.createElement('div');
+        dateDiv.className = 'history-date';
+        dateDiv.textContent = formatDateDisplay(date);
+        historyContent.appendChild(dateDiv);
+
+        const records = allRecords[date];
+        mechanics.forEach(name => {
+          const recordDiv = document.createElement('div');
+          recordDiv.className = 'history-record';
+          recordDiv.textContent = `${name}: ${records[name]}`;
+          historyContent.appendChild(recordDiv);
+        });
+      });
+
+      // Draw chart for total services per mechanic
+      drawChart(allRecords);
+    }
+
+    // Format date yyyy-mm-dd to readable format dd/mm/yyyy
+    function formatDateDisplay(dateStr) {
+      const parts = dateStr.split('-');
+      return `${parts[2]}/${parts[1]}/${parts}`;
+    }
+
+    function backToInput() {
+      pageTitle.textContent = 'Mechanics List';
+      historyView.style.display = 'none';
+      mechanicsInputDiv.style.display = 'block';
+    }
+
+    function clearChart() {
+      if (chartInstance) {
+        chartInstance.destroy();
+        chartInstance = null;
+      }
+    }
+
+    // Draw vertical bar chart showing total services per mechanic
+    function drawChart(allRecords) {
+      clearChart();
+
+      // Calculate total services per mechanic across all dates
+      const mechanicsTotals = mechanics.map(mechanic => {
+        let total = 0;
+        for (const date in allRecords) {
+          total += allRecords[date][mechanic] || 0;
+        }
+        return total;
+      });
+
+      chartInstance = new Chart(chartCtx, {
+        type: 'bar',
+        data: {
+          labels: mechanics,
+          datasets: [{
+            label: 'Total Services',
+            data: mechanicsTotals,
+            backgroundColor: 'rgba(54, 162, 235, 0.5)',
+            borderColor: 'rgba(54, 162, 235, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            title: {
+              display: true,
+              text: 'Mechanic Services Chart'
+            }
+          },
+          scales: {
+            x: {
+              title: {
+                display: true,
+                text: 'Mechanic'
+              }
+            },
+            y: {
+              beginAtZero: true,
+              title: {
+                display: true,
+                text: 'Services'
+              },
+              ticks: {
+                stepSize: 1
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function logout() {
+      sessionStorage.removeItem('loggedIn');
+      window.location.href = 'login.html';
+    }
+
+    // Initialize page with mechanic inputs rendered
+    window.onload = renderMechanicsInput;
+  </script>
+</body>
+</html>
